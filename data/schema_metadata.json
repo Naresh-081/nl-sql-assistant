@@ -1,0 +1,103 @@
+{
+  "database": "ECOMMERCE_DB",
+  "schema": "PUBLIC",
+  "description": "E-commerce platform database with customers, orders, products, and categories.",
+  "tables": [
+    {
+      "name": "CUSTOMERS",
+      "database": "ECOMMERCE_DB",
+      "schema": "PUBLIC",
+      "description": "Stores customer account information. One row per registered user.",
+      "columns": [
+        { "name": "CUSTOMER_ID",  "type": "NUMBER(38,0)",    "nullable": false, "description": "Unique customer identifier (primary key)" },
+        { "name": "FIRST_NAME",   "type": "VARCHAR(100)",    "nullable": false, "description": "Customer first name" },
+        { "name": "LAST_NAME",    "type": "VARCHAR(100)",    "nullable": false, "description": "Customer last name" },
+        { "name": "EMAIL",        "type": "VARCHAR(255)",    "nullable": false, "description": "Email address — unique across all customers" },
+        { "name": "PHONE",        "type": "VARCHAR(20)",     "nullable": true,  "description": "Contact phone number" },
+        { "name": "COUNTRY",      "type": "VARCHAR(100)",    "nullable": true,  "description": "Country of residence" },
+        { "name": "CITY",         "type": "VARCHAR(100)",    "nullable": true,  "description": "City of residence" },
+        { "name": "CREATED_AT",   "type": "TIMESTAMP_NTZ",  "nullable": false, "description": "Timestamp when the account was created" },
+        { "name": "IS_ACTIVE",    "type": "BOOLEAN",         "nullable": false, "description": "TRUE if the account is active; FALSE if deactivated" }
+      ],
+      "sample_queries": [
+        "SELECT COUNT(*) FROM ECOMMERCE_DB.PUBLIC.CUSTOMERS WHERE IS_ACTIVE = TRUE",
+        "SELECT COUNTRY, COUNT(*) AS customer_count FROM ECOMMERCE_DB.PUBLIC.CUSTOMERS GROUP BY COUNTRY ORDER BY customer_count DESC LIMIT 10",
+        "SELECT * FROM ECOMMERCE_DB.PUBLIC.CUSTOMERS WHERE DATE_TRUNC('month', CREATED_AT) = DATE_TRUNC('month', CURRENT_DATE()) LIMIT 100"
+      ]
+    },
+    {
+      "name": "ORDERS",
+      "database": "ECOMMERCE_DB",
+      "schema": "PUBLIC",
+      "description": "Order header records. Each row is one customer order with its overall status and total.",
+      "columns": [
+        { "name": "ORDER_ID",          "type": "NUMBER(38,0)",   "nullable": false, "description": "Unique order identifier (primary key)" },
+        { "name": "CUSTOMER_ID",       "type": "NUMBER(38,0)",   "nullable": false, "description": "Foreign key → CUSTOMERS.CUSTOMER_ID" },
+        { "name": "ORDER_DATE",        "type": "DATE",            "nullable": false, "description": "Calendar date the order was placed" },
+        { "name": "STATUS",            "type": "VARCHAR(50)",     "nullable": false, "description": "Order lifecycle status: PENDING, PROCESSING, SHIPPED, DELIVERED, CANCELLED" },
+        { "name": "TOTAL_AMOUNT",      "type": "NUMBER(10,2)",    "nullable": false, "description": "Total order value in USD including all line items" },
+        { "name": "SHIPPING_COUNTRY",  "type": "VARCHAR(100)",    "nullable": true,  "description": "Destination country for shipping" },
+        { "name": "CREATED_AT",        "type": "TIMESTAMP_NTZ",  "nullable": false, "description": "Timestamp when the order record was created" },
+        { "name": "UPDATED_AT",        "type": "TIMESTAMP_NTZ",  "nullable": true,  "description": "Timestamp of the last status update" }
+      ],
+      "sample_queries": [
+        "SELECT STATUS, COUNT(*) AS order_count FROM ECOMMERCE_DB.PUBLIC.ORDERS GROUP BY STATUS",
+        "SELECT DATE_TRUNC('month', ORDER_DATE) AS month, SUM(TOTAL_AMOUNT) AS revenue FROM ECOMMERCE_DB.PUBLIC.ORDERS GROUP BY month ORDER BY month",
+        "SELECT COUNT(*) FROM ECOMMERCE_DB.PUBLIC.ORDERS WHERE STATUS = 'DELIVERED' AND ORDER_DATE >= DATEADD(day, -30, CURRENT_DATE())"
+      ]
+    },
+    {
+      "name": "ORDER_ITEMS",
+      "database": "ECOMMERCE_DB",
+      "schema": "PUBLIC",
+      "description": "Line items within each order. Joins ORDERS to PRODUCTS with quantity and unit price at time of purchase.",
+      "columns": [
+        { "name": "ITEM_ID",          "type": "NUMBER(38,0)",  "nullable": false, "description": "Unique line-item identifier (primary key)" },
+        { "name": "ORDER_ID",         "type": "NUMBER(38,0)",  "nullable": false, "description": "Foreign key → ORDERS.ORDER_ID" },
+        { "name": "PRODUCT_ID",       "type": "NUMBER(38,0)",  "nullable": false, "description": "Foreign key → PRODUCTS.PRODUCT_ID" },
+        { "name": "QUANTITY",         "type": "NUMBER(10,0)",  "nullable": false, "description": "Units purchased for this line item" },
+        { "name": "UNIT_PRICE",       "type": "NUMBER(10,2)",  "nullable": false, "description": "Selling price per unit at time of order (may differ from current PRODUCTS.PRICE)" },
+        { "name": "DISCOUNT_AMOUNT",  "type": "NUMBER(10,2)",  "nullable": true,  "description": "Dollar discount applied to this line item" }
+      ],
+      "sample_queries": [
+        "SELECT PRODUCT_ID, SUM(QUANTITY) AS total_sold FROM ECOMMERCE_DB.PUBLIC.ORDER_ITEMS GROUP BY PRODUCT_ID ORDER BY total_sold DESC LIMIT 10",
+        "SELECT SUM(QUANTITY * UNIT_PRICE - COALESCE(DISCOUNT_AMOUNT, 0)) AS net_revenue FROM ECOMMERCE_DB.PUBLIC.ORDER_ITEMS"
+      ]
+    },
+    {
+      "name": "PRODUCTS",
+      "database": "ECOMMERCE_DB",
+      "schema": "PUBLIC",
+      "description": "Product catalog. Each row is one SKU with pricing, inventory, and category assignment.",
+      "columns": [
+        { "name": "PRODUCT_ID",      "type": "NUMBER(38,0)",   "nullable": false, "description": "Unique product identifier (primary key)" },
+        { "name": "PRODUCT_NAME",    "type": "VARCHAR(255)",    "nullable": false, "description": "Display name of the product" },
+        { "name": "CATEGORY_ID",     "type": "NUMBER(38,0)",   "nullable": false, "description": "Foreign key → CATEGORIES.CATEGORY_ID" },
+        { "name": "PRICE",           "type": "NUMBER(10,2)",   "nullable": false, "description": "Current retail price in USD" },
+        { "name": "STOCK_QUANTITY",  "type": "NUMBER(10,0)",   "nullable": false, "description": "Units currently in stock" },
+        { "name": "SKU",             "type": "VARCHAR(100)",   "nullable": false, "description": "Stock keeping unit code — unique identifier used in warehousing" },
+        { "name": "IS_ACTIVE",       "type": "BOOLEAN",         "nullable": false, "description": "TRUE if the product is listed and available for purchase" },
+        { "name": "CREATED_AT",      "type": "TIMESTAMP_NTZ",  "nullable": false, "description": "Timestamp when the product was first listed" }
+      ],
+      "sample_queries": [
+        "SELECT PRODUCT_NAME, STOCK_QUANTITY FROM ECOMMERCE_DB.PUBLIC.PRODUCTS WHERE STOCK_QUANTITY < 10 AND IS_ACTIVE = TRUE ORDER BY STOCK_QUANTITY ASC",
+        "SELECT PRODUCT_NAME, PRICE FROM ECOMMERCE_DB.PUBLIC.PRODUCTS WHERE IS_ACTIVE = TRUE ORDER BY PRICE DESC LIMIT 20"
+      ]
+    },
+    {
+      "name": "CATEGORIES",
+      "database": "ECOMMERCE_DB",
+      "schema": "PUBLIC",
+      "description": "Product category hierarchy. Supports parent-child nesting via PARENT_CATEGORY_ID.",
+      "columns": [
+        { "name": "CATEGORY_ID",        "type": "NUMBER(38,0)",  "nullable": false, "description": "Unique category identifier (primary key)" },
+        { "name": "CATEGORY_NAME",      "type": "VARCHAR(100)",  "nullable": false, "description": "Display name for the category (e.g. Electronics, Clothing)" },
+        { "name": "PARENT_CATEGORY_ID", "type": "NUMBER(38,0)",  "nullable": true,  "description": "Self-referencing FK for subcategories; NULL means top-level category" },
+        { "name": "DESCRIPTION",        "type": "VARCHAR(500)",  "nullable": true,  "description": "Optional longer description of what the category contains" }
+      ],
+      "sample_queries": [
+        "SELECT c.CATEGORY_NAME, COUNT(p.PRODUCT_ID) AS product_count FROM ECOMMERCE_DB.PUBLIC.CATEGORIES c JOIN ECOMMERCE_DB.PUBLIC.PRODUCTS p ON c.CATEGORY_ID = p.CATEGORY_ID GROUP BY c.CATEGORY_NAME ORDER BY product_count DESC"
+      ]
+    }
+  ]
+}
